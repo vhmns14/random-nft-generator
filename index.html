@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pixel NFT Generator</title>
-  <!-- Tailwind CSS for instant premium styling -->
+  
+  <!-- LOAD BLOCKCHAIN API FIRST SO IT IS DEFINED BEFORE ANY CALLS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.11.1/ethers.umd.min.js"></script>
+  
+  <!-- Tailwind CSS for styling -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Ethers.js v6 for real Web3 Blockchain API integration -->
-  <script src="https://cdn.jsdelivr.net/npm/ethers@6.11.1/dist/global.umd.min.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen font-sans flex flex-col justify-between p-6">
 
@@ -58,13 +60,12 @@
     const canvas = document.getElementById('pixelCanvas');
     const ctx = canvas.getContext('2d');
     const gridSize = 8;
-    const pixelSize = 40; // 320 / 8 = 40
+    const pixelSize = 40; 
     let currentPixelData = [];
 
-    // Array of retro pixel art colors
     const colors = ["#FF5733", "#33FF57", "#3357FF", "#F3FF33", "#FF33F3", "#33FFF0", "#000000", "#FFFFFF", "#FF9300", "#FF0000"];
 
-    // Alamat Smart Contract milik Yang Mulia yang sudah aktif di Sepolia
+    // Contract milik Yang Mulia di Sepolia
     const CONTRACT_ADDRESS = "0x7E255A123c23B291585a978B68db3560D8029B6a"; 
 
     // ABI Kontrak (Fungsi mintNFT)
@@ -72,7 +73,6 @@
       "function mintNFT(string memory svgData) public payable returns (uint256)"
     ];
 
-    // 1. Function to draw random pixels onto the Canvas
     function generateRandomPixels() {
       currentPixelData = [];
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -88,14 +88,12 @@
       }
     }
 
-    // 2. Wallet Connection Function (MetaMask Detection & Network Switch)
     async function connectWallet() {
       if (window.ethereum) {
         try {
           const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
           const account = accounts[0];
           
-          // Switch to Sepolia Testnet automatically (ChainID: 0xaa36a7)
           try {
             await window.ethereum.request({
               method: 'wallet_switchEthereumChain',
@@ -130,8 +128,13 @@
       }
     }
 
-    // 3. Real Blockchain Mint Function using Ethers.js
     async function mintNFT() {
+      // Periksa apakah library ethers sudah termuat di browser
+      if (typeof ethers === 'undefined') {
+        alert("Blockchain API (Ethers) is still loading, Your Majesty. Please wait a second and try again!");
+        return;
+      }
+
       if (!window.ethereum) return alert("Please install MetaMask first!");
       
       const txBox = document.getElementById('txBox');
@@ -142,12 +145,11 @@
       mintBtn.disabled = true;
 
       try {
-        // Initialize Provider, Signer and Contract instances
-        const provider = new ethers.BrowserProvider(window.ethereum);
+        // Menggunakan global window.ethers secara aman
+        const provider = new window.ethers.BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
-        const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+        const contract = new window.ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
-        // Convert the Canvas layout into an on-chain SVG string
         let svgRows = '';
         for (let i = 0; i < currentPixelData.length; i++) {
           const x = i % gridSize;
@@ -156,16 +158,14 @@
         }
         const svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${gridSize} ${gridSize}" shape-rendering="crispEdges">${svgRows}</svg>`;
 
-        // Execute transaction over the Sepolia Network
+        // Kirim transaksi mint ke Sepolia dengan nilai 0.001 ETH
         const tx = await contract.mintNFT(svgString, { 
-          value: ethers.parseEther("0.001") // Mint price
+          value: window.ethers.parseEther("0.001")
         });
 
-        // Instantly display transaction tracking link
         txLink.href = `https://sepolia.etherscan.io/tx/${tx.hash}`;
         txBox.classList.remove('hidden');
 
-        // Wait for block confirmation
         await tx.wait();
         alert("NFT Successfully Minted to Sepolia Blockchain, Your Majesty! 🎉");
 
@@ -178,7 +178,6 @@
       }
     }
 
-    // Initialize on load
     generateRandomPixels();
   </script>
 </body>
