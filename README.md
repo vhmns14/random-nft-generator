@@ -5,7 +5,7 @@ A clean, zero-build Web3 DApp to randomize 8x8 pixel art and mint them as 100% O
 No IPFS, no external metadata hosting, and no complex server setup. Everything—from the pixel layout to the SVG rendering—happens directly inside the smart contract.
 
 ## 🚀 Live Demo
-* Check out the live site here: [PASTE_YOUR_VERCEL_LINK_HERE]
+* Check out the live site here: https://random-nft-generator-pi.vercel.app/
 
 ---
 
