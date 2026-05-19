@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixel NFT Generator</title>
+  <!-- Tailwind CSS for instant premium styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Ethers.js v6 for real Web3 Blockchain API integration -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.11.1/dist/global.umd.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans flex flex-col justify-between p-6">
+
+  <!-- Header -->
+  <header class="max-w-4xl w-full mx-auto flex justify-between items-center mb-8">
+    <h1 class="text-2xl font-bold text-sky-400 flex items-center gap-2">👑 Pixel NFT Generator</h1>
+    <button id="connectBtn" onclick="connectWallet()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 transition duration-200">
+      Connect Wallet
+    </button>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex flex-col items-center gap-6 max-w-sm w-full mx-auto my-auto">
+    
+    <!-- Canvas Preview Box -->
+    <div class="bg-slate-800 p-6 rounded-2xl shadow-2xl border border-slate-700 text-center w-full">
+      <canvas id="pixelCanvas" width="320" height="320" class="rounded-lg mx-auto bg-slate-950" style="image-rendering: pixelated;"></canvas>
+      
+      <div class="flex justify-center mt-4">
+        <button onclick="generateRandomPixels()" class="bg-slate-600 hover:bg-slate-500 text-white py-2 px-4 rounded-lg flex items-center gap-2 text-sm transition duration-150">
+          ↻ Randomize Pixels
+        </button>
+      </div>
+    </div>
+
+    <!-- Mint Button -->
+    <button id="mintBtn" onclick="mintNFT()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-4 rounded-xl text-lg font-bold shadow-lg shadow-purple-900/30 transition duration-200">
+      ☰ Mint NFT (0.001 Sepolia ETH)
+    </button>
+
+    <!-- Transaction Info (Hidden by default) -->
+    <div id="txBox" class="hidden bg-slate-800 p-4 rounded-xl w-full border border-purple-500 text-sm break-all">
+      <p class="text-slate-300 mb-1">🚀 Transaction Sent!</p>
+      <a id="txLink" href="#" target="_blank" class="text-sky-400 hover:underline flex items-center gap-1">
+        Check on Sepolia Etherscan ↗
+      </a>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center text-xs text-slate-500 mt-8">
+    Built exclusively for Your Majesty's GitHub Portfolio
+  </footer>
+
+  <!-- JavaScript Logic -->
+  <script>
+    const canvas = document.getElementById('pixelCanvas');
+    const ctx = canvas.getContext('2d');
+    const gridSize = 8;
+    const pixelSize = 40; // 320 / 8 = 40
+    let currentPixelData = [];
+
+    // Array of retro pixel art colors
+    const colors = ["#FF5733", "#33FF57", "#3357FF", "#F3FF33", "#FF33F3", "#33FFF0", "#000000", "#FFFFFF", "#FF9300", "#FF0000"];
+
+    // Alamat Smart Contract milik Yang Mulia yang sudah aktif di Sepolia
+    const CONTRACT_ADDRESS = "0x7E255A123c23B291585a978B68db3560D8029B6a"; 
+
+    // ABI Kontrak (Fungsi mintNFT)
+    const CONTRACT_ABI = [
+      "function mintNFT(string memory svgData) public payable returns (uint256)"
+    ];
+
+    // 1. Function to draw random pixels onto the Canvas
+    function generateRandomPixels() {
+      currentPixelData = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          const randomColor = colors[Math.floor(Math.random() * colors.length)];
+          currentPixelData.push(randomColor);
+          
+          ctx.fillStyle = randomColor;
+          ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize, pixelSize);
+        }
+      }
+    }
+
+    // 2. Wallet Connection Function (MetaMask Detection & Network Switch)
+    async function connectWallet() {
+      if (window.ethereum) {
+        try {
+          const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+          const account = accounts[0];
+          
+          // Switch to Sepolia Testnet automatically (ChainID: 0xaa36a7)
+          try {
+            await window.ethereum.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: '0xaa36a7' }],
+            });
+          } catch (switchError) {
+            if (switchError.code === 4902) {
+              try {
+                await window.ethereum.request({
+                  method: 'wallet_addEthereumChain',
+                  params: [{
+                    chainId: '0xaa36a7',
+                    chainName: 'Sepolia Test Network',
+                    nativeCurrency: { name: 'SepoliaETH', symbol: 'SepoliaETH', decimals: 18 },
+                    rpcUrls: ['https://sepolia.infura.io/v3/'],
+                    blockExplorerUrls: ['https://sepolia.etherscan.io']
+                  }],
+                });
+              } catch (addError) {
+                console.error(addError);
+              }
+            }
+          }
+
+          document.getElementById('connectBtn').innerText = account.substring(0,6) + '...' + account.substring(account.length - 4);
+          document.getElementById('connectBtn').className = "bg-green-600 text-white font-bold py-2 px-4 rounded-lg";
+        } catch (err) {
+          alert("Connection rejected");
+        }
+      } else {
+        alert("MetaMask not detected. Please install the extension to interact with the blockchain.");
+      }
+    }
+
+    // 3. Real Blockchain Mint Function using Ethers.js
+    async function mintNFT() {
+      if (!window.ethereum) return alert("Please install MetaMask first!");
+      
+      const txBox = document.getElementById('txBox');
+      const txLink = document.getElementById('txLink');
+      const mintBtn = document.getElementById('mintBtn');
+
+      mintBtn.innerText = "Minting...";
+      mintBtn.disabled = true;
+
+      try {
+        // Initialize Provider, Signer and Contract instances
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const signer = await provider.getSigner();
+        const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        // Convert the Canvas layout into an on-chain SVG string
+        let svgRows = '';
+        for (let i = 0; i < currentPixelData.length; i++) {
+          const x = i % gridSize;
+          const y = Math.floor(i / gridSize);
+          svgRows += `<rect x="${x}" y="${y}" width="1" height="1" fill="${currentPixelData[i]}" />`;
+        }
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${gridSize} ${gridSize}" shape-rendering="crispEdges">${svgRows}</svg>`;
+
+        // Execute transaction over the Sepolia Network
+        const tx = await contract.mintNFT(svgString, { 
+          value: ethers.parseEther("0.001") // Mint price
+        });
+
+        // Instantly display transaction tracking link
+        txLink.href = `https://sepolia.etherscan.io/tx/${tx.hash}`;
+        txBox.classList.remove('hidden');
+
+        // Wait for block confirmation
+        await tx.wait();
+        alert("NFT Successfully Minted to Sepolia Blockchain, Your Majesty! 🎉");
+
+      } catch (error) {
+        console.error(error);
+        alert("Transaction failed or canceled.");
+      } finally {
+        mintBtn.innerText = "☰ Mint NFT (0.001 Sepolia ETH)";
+        mintBtn.disabled = false;
+      }
+    }
+
+    // Initialize on load
+    generateRandomPixels();
+  </script>
+</body>
+</html>
